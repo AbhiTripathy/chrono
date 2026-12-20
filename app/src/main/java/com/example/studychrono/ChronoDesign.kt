@@ -2,6 +2,9 @@ package com.example.studychrono
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -45,11 +48,19 @@ internal object D {
     val touch = 48.dp; val control = 56.dp; val hairline = 1.dp
     val timeline = 12.dp; val timelineLarge = 24.dp; val marker = 8.dp
     val xs = 11.sp; val caption = 12.sp; val small = 14.sp; val body = 16.sp
-    val label = 18.sp; val heading = 24.sp; val title = 32.sp; val timeSmall = 52.sp; val time = 64.sp
+    val label = 18.sp; val heading = 24.sp; val title = 32.sp; val timeSmall = 52.sp; val time = 76.sp
     const val feedback = 120; const val content = 220; const val navigation = 280
-    const val pressedScale = .985f
+    const val pressedScale = .975f
+    const val dragThreshold = 96
+    const val stagger = 45L
+    val ring = 3.dp
+    val chart = 112.dp
+    val dockHeight = 56.dp
+    val detailHandle = 48.dp
+    fun <T> settle(): FiniteAnimationSpec<T> = spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow)
+    fun <T> quick(): FiniteAnimationSpec<T> = spring(dampingRatio = 0.90f, stiffness = Spring.StiffnessMedium)
     const val enterDivisor = 8; const val exitDivisor = 12; const val stateDivisor = 4
-    const val digitWidthFactor = .62f
+    const val digitWidthFactor = .60f
     val easing = FastOutSlowInEasing
     val digits = TextStyle(fontFeatureSettings = "tnum", fontWeight = FontWeight.Light)
     val scheme = darkColorScheme(primary = accent, onPrimary = onAccent, background = bg, onBackground = text,
@@ -80,10 +91,10 @@ internal object D {
         selected -> D.accentSoft
         quiet -> Color.Transparent
         else -> D.surface
-    }, tween(D.feedback), label = "surface tone")
+    }, D.quick(), label = "surface tone")
     val outline by animateColorAsState(if (focused) D.accent else if (quiet || selected) Color.Transparent else D.outline,
         tween(D.feedback), label = "focus outline")
-    val scale by animateFloatAsState(if (pressed) D.pressedScale else 1f, tween(D.feedback), label = "press")
+    val scale by animateFloatAsState(if (pressed) D.pressedScale else 1f, D.quick(), label = "press")
     Box(modifier.graphicsLayer { scaleX = scale; scaleY = scale }.clip(D.r16).background(fill)
         .border(D.hairline, outline, D.r16)
         .clickable(interactionSource = interactions, indication = ripple(), role = role, onClick = onClick)
@@ -96,8 +107,8 @@ internal object D {
     val pressed by source.collectIsPressedAsState()
     val focused by source.collectIsFocusedAsState()
     val fill by animateColorAsState(if (primary) D.accent else if (pressed) D.raised else D.surface,
-        tween(D.feedback), label = "button tone")
-    val scale by animateFloatAsState(if (pressed) D.pressedScale else 1f, tween(D.feedback), label = "button press")
+        D.quick(), label = "button tone")
+    val scale by animateFloatAsState(if (pressed) D.pressedScale else 1f, D.quick(), label = "button press")
     Button(onClick = onClick, enabled = enabled, interactionSource = source,
         modifier = modifier.height(D.control).graphicsLayer { scaleX = scale; scaleY = scale }, shape = D.r16,
         colors = ButtonDefaults.buttonColors(containerColor = fill, contentColor = if (primary) D.onAccent else D.text,

@@ -1,95 +1,29 @@
 # AGENTS.md — Chrono
 
-Instructions for coding agents working on this repository.
+## Intent
+Chrono is an offline-first native Android study stopwatch. Preserve fast study tracking, accurate lap identity and separate break accounting. `DESIGN.md` is the visual and motion contract; read it, `README.md`, and `QA.md` before substantial changes. Maintain the clean matte visual language and use the motion system to communicate actual state or spatial changes, not to decorate time.
 
-## Project overview
+## Stack and code map
+- Kotlin 2.0.21, Jetpack Compose (Material 3, BOM 2024.12.01), AGP 8.7.3, Gradle 8.9, JDK 17; minSdk 26, compile/targetSdk 35. Application ID `com.example.studychrono`.
+- `MainActivity.kt`: app state and navigation, persistence coordination, lifecycle, bottom sheets, file export.
+- `Workspace.kt`: stopwatch and focus view, common components and scrub timeline. `History.kt`: list and detail views. `Insights.kt`: analytics and settings. `ChronoDesign.kt`: shared tokens, components and spring primitives.
+- `Session.kt` + `StudyData.kt`: pure, platform-independent transitions, summaries and reports. Keep domain logic testable without Android.
+- `Store.kt`: JSON in `studychrono` SharedPreferences. Room not implemented. Existing workflow `.github/workflows/build.yml` builds an APK; don't overwrite a known-working local workflow just because a stock archive differs.
 
-Chrono is a minimal, **offline-first Android study stopwatch**. The main goals are fast study-time tracking, labeled laps, separately tracked breaks, and a readable history timeline.
+## Nonnegotiable product semantics
+1. At most one active session. Sessions and focus laps have editable names. All intervals are contiguous, chronological and nonoverlapping; the only open interval is the last of an active session.
+2. Lap closes the active focus interval and creates a new unique `lapId`. Break closes that interval and starts a separate break interval. Stop break resumes the original lap ID and label; breaks never increment lap count. Lap disabled during a break. Finish closes the current interval, including during break.
+3. A logical lap may span multiple intervals. Rename all non-break intervals with its ID together; sum their durations for its lap total. Never count breaks as focus. History shows true chronological proportions, not visually inflated minimum segment widths.
+4. Persist every committed state change. Keep `Session` and `Segment` JSON keys compatible with older versions; `note` and `starred` are optional additions. Do not silently discard corrupt storage or overwrite unreadable history. Validate migrations and signed-update compatibility before claiming preservation.
+5. Epoch milliseconds are retained on disk; backward-clock transition clamping is a guard, not full monotonic clock recovery. Keep time computed from timestamps, not ticks. UI ticks stop when the Activity is stopped.
+6. Study insights aggregate interval overlap in each local calendar day, including midnight and DST; don't attribute full sessions to their start day. Keep focus and breaks separate. No misleading scores. CSV export is an explicit local document action, and user labels/notes must be escaped against spreadsheet formula injection. Don't add accounts, tracking, permissions or cloud sync without user request.
+7. Keep history vertical, searchable, and expandable. Focus view must retain finish/break/lap controls. Star, repeat, notes and deletion must not alter time accounting. Deletion requires confirmation and offers transient undo; don't advertise durable restore unless implemented.
 
-The UI is based on a dark stopwatch reference: near-black navy background, cool off-white text, a large timer, and an electric-blue primary action. Favor simplicity and good one-handed usability over adding features.
+## Motion and UI engineering
+- Reuse `D` palette/spacing/type/motion tokens. Keep primary action hierarchy, accessible touch targets, readable contrast and explicit labels. Preserve the Chrono identity.
+- Use stable IDs and native shared bounds, spring animation specs and keyed item placement. Timer ticks and data widths must reflect time directly; no decorative perpetual animations. Gesture drag should follow the finger; allow interruption and a non-gesture alternative. Stagger only bounded content entry; never delay primary controls. No animation that makes state inaccurate.
+- Prefer meaningful visual changes that originate where interaction occurred, not blanket slides on every update. Check landscape, compact phones, large text, keyboard, screen reader, animation scale 0, interrupted gestures, long histories and clock boundaries.
+- Keep composition reads scoped: clock updates should not rerun navigation or whole history; optimize measured bottlenecks, not hypothetical ones. Avoid unnecessary dependencies and global side effects. Update design and agent docs when introducing a new interaction pattern.
 
-## Current implementation (inspect before changing)
-
-- **Language/UI:** Kotlin and Jetpack Compose (Material 3).
-- **Build:** Gradle Kotlin DSL; Android application ID `com.example.studychrono`.
-- **Android:** `minSdk 26`, `compileSdk 35`, `targetSdk 35`, Java/JVM 17.
-- **Main implementation:** `MainActivity.kt` (UI and storage), `Session.kt` (pure stopwatch transitions), `ChronoDesign.kt` (design tokens and shared components), under `app/src/main/java/com/example/studychrono/`.
-- **Storage:** JSON serialized to Android `SharedPreferences` through the private `Store` class. **Room is not implemented.**
-- **CI:** `.github/workflows/build.yml` builds a debug APK with Gradle 8.9.
-- **Tests:** `tests/run-session-checks.sh` runs pure Kotlin session checks using `kotlinc` and Java; Android UI tests are not included.
-
-Read `DESIGN.md`, `README.md`, the Gradle files, `Session.kt`, `ChronoDesign.kt`, and `MainActivity.kt` before making major changes. The design tokens and reusable controls live in `ChronoDesign.kt`; modularize further only when the change justifies it.
-
-## Product behavior that must be preserved
-
-1. A session (stopwatch) has an editable title and consists of timestamped segments.
-2. Only **one active session** is allowed at a time in v1.
-3. Pressing **Lap** closes the current focus segment and starts a **new lap with a new `lapId`**.
-4. Pressing **Break** closes the current focus segment and starts a break segment.
-5. Pressing **Stop break** closes the break and **resumes the interrupted lap**, preserving that lap's **`lapId` and label**. A break must not accidentally create a new lap.
-6. Lap is disabled during a break.
-7. **Stop** finishes the current session and saves it in History.
-8. A lap's total focused duration is the sum of all its non-break segments sharing its `lapId`. Break duration is accounted for separately.
-9. Session and lap labels are editable by tapping them. Renaming a lap must update all focus segments with that `lapId`.
-10. History lists completed sessions in vertically stacked, tappable cards. Each displays a proportional, chronological, color-coded timeline. Tapping a card opens the full-screen detail view.
-11. Data remains local. Do not introduce accounts, a backend, telemetry, internet permissions, or cloud synchronization unless explicitly requested.
-
-## Data model and timekeeping
-
-The current data classes are `Session` and `Segment` in `Session.kt`:
-
-- `Session`: `id`, `title`, `start`, nullable `end`, `segments`.
-- `Segment`: `id`, `lapId`, `label`, `isBreak`, `start`, nullable `end`.
-- A *lap* can comprise multiple non-break segments because breaks interrupt and resume it.
-- `end == null` indicates an active session/segment.
-- Existing persisted timestamps are **epoch milliseconds** (`System.currentTimeMillis()`), not monotonic timestamps.
-
-Do not silently change the on-disk schema or clock representation. If you improve timekeeping or move to Room/DataStore, provide a migration path for existing `SharedPreferences` records. Wall-clock changes can affect the current timer; this is a known limitation, not something to conceal.
-
-Ensure segments remain chronological and non-overlapping. Only the final segment of an active session should have a null end. Closed sessions should have no open segments. Validate that focus time + break time equals the sum of recorded intervals, allowing only intentional gaps.
-
-## UI expectations
-
-`DESIGN.md` is the visual contract. All UI changes must follow it and reuse `ChronoDesign.kt` tokens. Keep the existing application ID and storage keys despite the display-name change.
-
-- Preserve the simple **Stopwatch** and **History** tabs.
-- Keep the timer prominent and the **Stop**, **Break / Stop break**, and **Lap** actions easy to reach.
-- Make editing labels intuitive and prevent accidental loss of session data.
-- Keep timeline colors consistent for the same lap within a session; use a distinct color for breaks.
-- Use accessible touch targets, readable contrast, appropriate content descriptions, and responsive layouts for small Android screens.
-- Avoid unnecessary dependencies, animations, screens, and settings.
-
-## Engineering guidelines
-
-- Prefer idiomatic Kotlin, small composables, immutable state updates, and clear names.
-- Keep business rules separate from UI as the code evolves; avoid large rewrites without a user request.
-- Persist after every state-changing action. Never overwrite saved history inadvertently.
-- Do not add runtime permissions without a documented product need.
-- Handle process death and app relaunch without losing the saved active session.
-- Add focused unit tests when changing session transitions, persistence, or timing. Important cases: multiple laps, break/resume within a lap, consecutive breaks (if enabled), stop during break, rename across resumed segments, relaunch, and clock changes.
-- Avoid claiming the app, APK, or CI build has been verified unless you actually ran the corresponding check.
-
-## Build and verification
-
-Use a local Android SDK and JDK 17 when available. Build with:
-
-```bash
-gradle assembleDebug
-```
-
-The existing GitHub Actions workflow also runs this command. The output should be at:
-
-```text
-app/build/outputs/apk/debug/app-debug.apk
-```
-
-The repository currently has **no Gradle wrapper**. Do not instruct users to run `./gradlew` unless you first add and verify the wrapper.
-
-Before delivering a change:
-1. Review its impact on lap/break transitions and persisted history.
-2. Run available builds/tests and report the actual result; if tools are unavailable, say so.
-3. Summarize changed files, user-visible behavior, and any migration or known limitations.
-
-## Scope and priorities
-
-Prioritize **correct time accounting**, **no data loss**, and **simple UX**. Ask for clarification only when a proposed feature materially changes stopwatch semantics; otherwise make the smallest compatible improvement and document the choice.
+## Verification
+Run `bash tests/run-session-checks.sh` (Kotlin/JDK) and `gradle assembleDebug --no-daemon --stacktrace` with the Android SDK when available. Check `QA.md`, exercise all states on a device and capture any build/runtime failures. APK path `app/build/outputs/apk/debug/app-debug.apk`. No Gradle wrapper is currently included. Never claim build, render, profiling or install success without running the check. Keep README/QA current, and report scope, changed files, decisions, migrations and blockers when delivering changes.
