@@ -29,15 +29,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
-    private var visible by mutableStateOf(false)
-    override fun onStart() { super.onStart(); visible = true }
-    override fun onStop() { visible = false; super.onStop() }
+    private var screenVisible by mutableStateOf(false)
+    override fun onStart() { super.onStart(); screenVisible = true }
+    override fun onStop() { screenVisible = false; super.onStop() }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val store = Store(this)
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
-        setContent { ChronoTheme { ChronoApp(store, visible, onAwake = { awake ->
+        setContent { ChronoTheme { ChronoApp(store, screenVisible, onAwake = { awake ->
             if (awake) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }, writeExport = { uri, data -> withContext(Dispatchers.IO) {
@@ -50,7 +50,7 @@ private data class Route(val tab: Int, val detail: String?)
 private data class Editor(val session: String, val lap: String?, val note: Boolean, val title: String, val value: String)
 
 @OptIn(ExperimentalSharedTransitionApi::class, ExperimentalMaterial3Api::class)
-@Composable private fun ChronoApp(store: Store, visible: Boolean, onAwake: (Boolean) -> Unit,
+@Composable private fun ChronoApp(store: Store, screenVisible: Boolean, onAwake: (Boolean) -> Unit,
     writeExport: suspend (android.net.Uri, String) -> Unit) {
     val loaded = remember { store.load() }
     if (loaded.isFailure) {
@@ -73,8 +73,8 @@ private data class Editor(val session: String, val lap: String?, val note: Boole
     var deleteConfirm by remember { mutableStateOf<String?>(null) }
     val active = sessions.firstOrNull { it.active() }
     val clock = remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(active?.id, visible) {
-        if (!visible) return@LaunchedEffect
+    LaunchedEffect(active?.id, screenVisible) {
+        if (!screenVisible) return@LaunchedEffect
         while (true) { clock.longValue = System.currentTimeMillis(); delay(if (active != null) 100L else 1000L) }
     }
     val historyState = rememberLazyListState()
