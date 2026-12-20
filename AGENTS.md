@@ -1,24 +1,24 @@
-# AGENTS.md — StudyChrono
+# AGENTS.md — Chrono
 
 Instructions for coding agents working on this repository.
 
 ## Project overview
 
-StudyChrono is a minimal, **offline-first Android study stopwatch**. The main goals are fast study-time tracking, labeled laps, separately tracked breaks, and a readable history timeline.
+Chrono is a minimal, **offline-first Android study stopwatch**. The main goals are fast study-time tracking, labeled laps, separately tracked breaks, and a readable history timeline.
 
-The UI is based on a dark stopwatch reference: near-black background, warm off-white text, a large timer, and a yellow primary action. Favor simplicity and good one-handed usability over adding features.
+The UI is based on a dark stopwatch reference: near-black navy background, cool off-white text, a large timer, and an electric-blue primary action. Favor simplicity and good one-handed usability over adding features.
 
 ## Current implementation (inspect before changing)
 
 - **Language/UI:** Kotlin and Jetpack Compose (Material 3).
 - **Build:** Gradle Kotlin DSL; Android application ID `com.example.studychrono`.
 - **Android:** `minSdk 26`, `compileSdk 35`, `targetSdk 35`, Java/JVM 17.
-- **Main implementation:** `app/src/main/java/com/example/studychrono/MainActivity.kt`.
+- **Main implementation:** `MainActivity.kt` (UI and storage), `Session.kt` (pure stopwatch transitions), `ChronoDesign.kt` (design tokens and shared components), under `app/src/main/java/com/example/studychrono/`.
 - **Storage:** JSON serialized to Android `SharedPreferences` through the private `Store` class. **Room is not implemented.**
 - **CI:** `.github/workflows/build.yml` builds a debug APK with Gradle 8.9.
-- **Tests:** No automated tests are included in the current project.
+- **Tests:** `tests/run-session-checks.sh` runs pure Kotlin session checks using `kotlinc` and Java; Android UI tests are not included.
 
-Read `README.md`, the Gradle files, and `MainActivity.kt` before making major changes. This is currently a small single-file app; modularize only when the change justifies it.
+Read `DESIGN.md`, `README.md`, the Gradle files, `Session.kt`, `ChronoDesign.kt`, and `MainActivity.kt` before making major changes. The design tokens and reusable controls live in `ChronoDesign.kt`; modularize further only when the change justifies it.
 
 ## Product behavior that must be preserved
 
@@ -36,7 +36,7 @@ Read `README.md`, the Gradle files, and `MainActivity.kt` before making major ch
 
 ## Data model and timekeeping
 
-The current data classes are `Session` and `Segment` in `MainActivity.kt`:
+The current data classes are `Session` and `Segment` in `Session.kt`:
 
 - `Session`: `id`, `title`, `start`, nullable `end`, `segments`.
 - `Segment`: `id`, `lapId`, `label`, `isBreak`, `start`, nullable `end`.
@@ -49,6 +49,8 @@ Do not silently change the on-disk schema or clock representation. If you improv
 Ensure segments remain chronological and non-overlapping. Only the final segment of an active session should have a null end. Closed sessions should have no open segments. Validate that focus time + break time equals the sum of recorded intervals, allowing only intentional gaps.
 
 ## UI expectations
+
+`DESIGN.md` is the visual contract. All UI changes must follow it and reuse `ChronoDesign.kt` tokens. Keep the existing application ID and storage keys despite the display-name change.
 
 - Preserve the simple **Stopwatch** and **History** tabs.
 - Keep the timer prominent and the **Stop**, **Break / Stop break**, and **Lap** actions easy to reach.

@@ -1,6 +1,6 @@
-# StudyChrono
+# Chrono
 
-A minimal, offline Android study stopwatch inspired by the provided dark stopwatch reference.
+A minimal, offline Android study stopwatch with a matte, navy-and-blue visual system inspired by the provided stopwatch and icon references.
 
 ## Features
 - One active named study session at a time.
@@ -23,3 +23,13 @@ Alternatively, push this repository to GitHub and run the included **Build Andro
 - The UI shows hundredths of a second for presentation; these are not a guarantee of subsecond clock precision.
 - Only one stopwatch may run at a time. This is a deliberate v1 simplification.
 - The source is provided without a locally verified build, because Android SDK/Gradle are not installed in the generation environment.
+
+## Design and future development
+- `DESIGN.md`: visual principles, tokens, interaction and navigation rules.
+- `AGENTS.md`: coding-agent instructions and persistence/stopwatch invariants.
+- `design/chrono-icon-concept.png`: generated concept artwork. Launcher uses a simplified matte adaptive vector, with legacy fallback.
+- App display name changed to Chrono; existing application ID and storage keys remain unchanged. Updating an existing install also requires the same signing certificate.
+- Version 1.1: matte navy/blue redesign, animated screen transitions, press/focus feedback, live timeline and new icon. Build/device validation is still required.
+
+## Verification
+Run `bash tests/run-session-checks.sh` with Kotlin CLI and Java installed. These pure Kotlin checks passed in the editing environment; the Android build, launcher appearance and UI transitions still need verification through GitHub Actions and an Android device.

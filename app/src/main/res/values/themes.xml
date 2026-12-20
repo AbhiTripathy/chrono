@@ -1,0 +1,10 @@
+<resources>
+    <style name="Theme.Chrono" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/chrono_background</item>
+        <item name="android:statusBarColor">@color/chrono_background</item>
+        <item name="android:navigationBarColor">@color/chrono_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:colorAccent">#4DA8FF</item>
+    </style>
+</resources>
